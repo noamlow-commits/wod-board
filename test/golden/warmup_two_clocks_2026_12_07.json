@@ -1,0 +1,66 @@
+{
+  "data": {
+    "headers": [
+      "1",
+      "2",
+      "3"
+    ],
+    "rows": [
+      {
+        "label": "WOD",
+        "cells": [
+          {
+            "header": "1",
+            "lines": [
+              "3 min s.ux1",
+              "2 sets",
+              "10 cuban press",
+              "20 sec hollow hold",
+              "20 sec Planch Step 1"
+            ]
+          },
+          {
+            "header": "2",
+            "lines": [
+              "2 sets",
+              "10 cuban press",
+              "20 sec hollow hold"
+            ]
+          },
+          {
+            "header": "3",
+            "lines": [
+              "3 min run x10"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "timers": [
+    {
+      "section": "WOD",
+      "header": "1",
+      "timers": [
+        {
+          "label": "3′ s.u",
+          "type": "amrap"
+        },
+        {
+          "label": "2 sets · For Time",
+          "type": "fortime"
+        }
+      ]
+    },
+    {
+      "section": "WOD",
+      "header": "2",
+      "timers": []
+    },
+    {
+      "section": "WOD",
+      "header": "3",
+      "timers": []
+    }
+  ]
+}
