@@ -2900,7 +2900,8 @@
       `\\b${EMOM_WORD}(?:${LEN_HSP}+|${LEN_HSP}*[:\\-–]${LEN_HSP}*)(?:(\\d{1,2}):(\\d{2})(?:${LEN_HSP}*[x×*]${LEN_HSP}*([1-9]\\d*))?`
       + `|(\\d+)(?![.,:]\\d)(?:${LEN_HSP}*(${LEN_UNIT}))?`
       + `|[x×*]${LEN_HSP}*([1-9]\\d*)\\b(?:${LEN_HSP}*${EMOM_COUNT_WORD})?)`
-      + `|${LEN_BEFORE_GUARD}\\b(\\d+)(?![.,:]\\d)${LEN_HSP}*(${LEN_UNIT})${LEN_HSP}*${EMOM_WORD}\\b`
+      // the unit is optional before the word too (2026-12-07, her WOD 2: "12 emom" — "emom 12" was already read)
+      + `|${LEN_BEFORE_GUARD}\\b(\\d+)(?![.,:]\\d)${LEN_HSP}*(${LEN_UNIT})?${LEN_HSP}*${EMOM_WORD}\\b`
       + `|${LEN_BEFORE_GUARD}\\b([1-9]\\d*)${LEN_HSP}*${EMOM_COUNT_WORD}${LEN_HSP}*(?:(?:of|של)${LEN_HSP}+)?${EMOM_WORD}\\b`, flags);
     // → { total, interval, rounds } in seconds, or null when nothing is written.
     function emomLen(m) {
@@ -4319,7 +4320,9 @@
         // needs no unit (the colon IS the unit), and the ×N may touch "rest".
         // The board showed three separate AMRAP 10 clocks with no rest. A PLAIN
         // number still needs its unit: "30 work 10 rest" stays the on/off path's.
-        const wr = ln.match(new RegExp(`${WR_BEFORE}(${WR_NUM})\\s*(min(?:ute)?s?|sec(?:ond)?s?|m|s)?\\s*(?:of\\s+)?work\\b`
+        // "amrap" may stand where "work" does (2026-12-07, WOD 3: "3 min amrap,
+        // 1 min rest x4 (2 sets)" showed only a lone AMRAP 3′).
+        const wr = ln.match(new RegExp(`${WR_BEFORE}(${WR_NUM})\\s*(min(?:ute)?s?|sec(?:ond)?s?|m|s)?\\s*(?:of\\s+)?(?:work|amrap)\\b`
                                      + `[\\s,/\\-]*${WR_BEFORE}(${WR_NUM})\\s*(min(?:ute)?s?|sec(?:ond)?s?|m|s)?\\s*(?:of\\s+)?rest(?:\\b|(?=[x×*]\\s*\\d))`, 'i'));
         if (!wr) continue;
         if ((!wr[2] && !/:/.test(wr[1])) || (!wr[4] && !/:/.test(wr[3]))) continue;
@@ -4371,11 +4374,21 @@
           // interval ("2 min work, 2 min rest x 4") keeps its written last rest.
           const amrapRe = amrapLenRe('', 'i');
           const amrapsOfWorkLen = lines.filter(l => { const m = (l || '').match(amrapRe); return m && amrapLenSeconds(m) === workSec; }).length;
-          const endsOnLastAmrap = amrapsOfWorkLen === rounds;
+          // Work written AS an AMRAP ("3 min amrap, 1 min rest x4") is the same
+          // workout as AMRAP / rest / AMRAP…, so it too ends on the last AMRAP.
+          const workIsAmrap = /\bamrap\b/i.test(wr[0]);
+          const endsOnLastAmrap = workIsAmrap || amrapsOfWorkLen === rounds;
+          // The work-is-AMRAP spelling was also read by the AMRAP scan as a
+          // lone "AMRAP 3′" — this clock owns that line now.
+          if (workIsAmrap) {
+            for (let k = results.length - 1; k >= 0; k--)
+              if (results[k].type === 'amrap' && results[k].totalSeconds === workSec) results.splice(k, 1);
+          }
           results.push({
             type: 'tabata', workSeconds: workSec, restSeconds: restSec,
             rounds, skipLastRest: endsOnLastAmrap,
-            label: `×${rounds} · ${fmtDur(workSec)} work / ${fmtDur(restSec)} rest`
+            label: workIsAmrap ? `×${rounds} · AMRAP ${fmtDur(workSec)} / ${fmtDur(restSec)} rest`
+                               : `×${rounds} · ${fmtDur(workSec)} work / ${fmtDur(restSec)} rest`
           });
           // The early return below used to swallow everything written under the
           // interval (TIMER_ROADMAP §5, "block A"). A part two after a written rest

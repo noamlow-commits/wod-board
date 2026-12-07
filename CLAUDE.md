@@ -81,6 +81,8 @@ Coach freely reorders, adds, and removes columns. Never assume column index.
 | 10-16 | the same, once read | 34:30 (a rest after the last AMRAP) | the line spelling did not end the way `AMRAP / rest / AMRAP` already did |
 | 10-26 | `5-5-5 @ 65%` | two lines, `5-5-5` and `65%`, with the @ lost | the `@` splitter's "not before a number" lookahead backtracked over the space: `\s*@\s*(?!\d)` lets `\s*` take zero spaces, then sees a space, not a digit. Now `@(?!\s*\d)` |
 | 11-16 | `30 sec work, 10 sec restx3 sets` | no clock (`rest x3 sets` gave one) | the line splits at the x, and the on/off reader's `rest\b` failed on `restx`. `rest`/`off` may now touch the x |
+| 12-07 | `12 emom` (number before the word, no unit) | no clock, while `emom 12` gave EMOM 12′ | the before-form demanded a unit. Now optional, as it was after the word |
+| 12-07 | `3 min amrap, 1 min rest x4` | a lone `AMRAP 3′` | the work/rest reader knew only `work`. `amrap` may stand there, and it ends on the last AMRAP like `AMRAP / rest / AMRAP` (15:00) |
 
 **Rules:**
 - A missing or extra space, a comma with no space after it, an `x` glued to a word, and a number glued to a keyword are **spellings, not meanings**. A reader must accept them or say why not.
