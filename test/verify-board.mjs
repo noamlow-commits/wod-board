@@ -52,6 +52,14 @@ fs.mkdirSync(GOLDEN_DIR, { recursive: true });
 // To add a case: append here and run with --update to capture its baseline.
 // ─────────────────────────────────────────────────────────────────────────
 const FIXTURES = [
+  { name: "warmup_two_clocks_2026_12_07",
+    note: "Noam 2026-12-07: 'build two clocks in today's warm-up'. Her WOD 1: '3 min s.ux1' / '2 sets' / '10 cuban press' / '20 sec hollow hold' / '20 sec Planch Step 1'. Was NO clock: the lead '3 min s.ux1' was refused because 'x1' read as an interval spec. Now a trailing ×1 is 'once' → '3′ s.u'; and the '2 sets' block under a lead clock gets ONE count-up For Time over the sets (Noam's choice; no cap written, none invented). Column 2 is the verbatim cell; 3 is the negative control: '2 sets' alone stays clockless; 4: '3 min run x10' is still a spec, not a lead.",
+    expectTimers: ["3′ s.u", "2 sets · For Time"],
+    expectTimerOrder: [["3′ s.u", "2 sets · For Time"]],
+    forbidTimers: ["3′ run x10"],
+    ignoreFacts: ["20 sec", "3 min"],
+    rows: [["", "1", "2", "3"],
+           ["WOD", "3 min s.ux1\n2 sets\n10 cuban press\n20 sec hollow hold\n20 sec Planch Step 1\n", "2 sets\n10 cuban press\n20 sec hollow hold", "3 min run x10"]] },
   // ⚠️ The coach's board, 27.8.2026. A capped For Time followed by a CASHOUT.
   // Three complaints in one screenshot: the ladder "30 -20 -10" bolds only the 30,
   // the cashout carries no badge at all, and the clock covers only the capped part.

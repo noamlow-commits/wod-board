@@ -5054,7 +5054,9 @@
           if ((lead && leadOk) || trail || namedOk) {
             const mins = (lead && leadOk) ? lenSeconds(lead[1]) / 60
               : trail ? parseFloat(trail[2]) : lenSeconds(named[2], named[3]) / 60;
-            const act = ((lead && leadOk) ? lead[2] : trail ? trail[1] : named[1]).trim();
+            // A trailing "×1" is ONCE, not a multiplier (2026-12-07, warm-up
+            // "3 min s.ux1"): it must not read as an interval spec below.
+            const act = ((lead && leadOk) ? lead[2] : trail ? trail[1] : named[1]).trim().replace(/\s*[x×*]\s*1\s*$/i, '');
             // Anti-double-count, replacing the old blanket `results.length === 0`.
             // A block duration names the block and is followed by PROSE ("leg
             // mobility", "leg and lat activation"). If the remainder instead
@@ -5098,8 +5100,34 @@
                 && !new RegExp(`\\b(?:rest|${PACE_DESCRIPTOR})\\b`, 'i').test(act)) {
               // Trailing punctuation the coach left on a header line ("WARM UP :")
               // is hers to write, not ours to print on a 1080p TV button.
-              results.push({ _line: lines.findIndex(l => (l || '').trim() === firstLn), type: 'amrap', totalSeconds: minsToSec(mins),
+              const leadIdx = lines.findIndex(l => (l || '').trim() === firstLn);
+              results.push({ _line: leadIdx, type: 'amrap', totalSeconds: minsToSec(mins),
                              label: `${mins}′ ${act.replace(/[\s:.\-–—]+$/, '')}` });
+              // ── A "N sets" block BELOW the timed lead gets its own count-up
+              // (2026-12-07, Noam: two clocks in the warm-up — "3 min s.ux1" then
+              // "2 sets / 10 cuban press / 20 sec hollow hold / 20 sec planche";
+              // the second clock is one For Time over the sets). Nothing is
+              // invented: no cap is written, so it counts UP with no cap. Only
+              // when the block under "N sets" carries no clock spec of its own
+              // (format word, work/rest, ×N, every) — those belong to other
+              // detectors — and only after a lead clock, so a lone "2 sets"
+              // list stays clockless as before.
+              const setsIdx = lines.findIndex((l, i) => i > leadIdx && /^\s*([2-9]|1\d)\s*(?:sets?|rounds?)\s*:?\s*$/i.test(l || ''));
+              if (setsIdx > leadIdx) {
+                const block = [];
+                for (let i = setsIdx + 1; i < lines.length; i++) {
+                  const l = (lines[i] || '').trim();
+                  if (!l || l === '__SPACER__') { if (block.length) break; else continue; }
+                  block.push(l);
+                }
+                const blockHasSpec = block.some(l =>
+                  /\b(on|off|work|rest|amrap|e\d*mom|emom|tabata|tbata|for\s*time|rft|every|t\.?\s*c)\b/i.test(l)
+                  || /(?:^|\s)[x×*]\s*\d/i.test(l));
+                if (block.length >= 2 && !blockHasSpec) {
+                  const n = lines[setsIdx].trim().match(/\d+/)[0];
+                  results.push({ _line: setsIdx, type: 'fortime', capSeconds: 0, label: `${n} sets · For Time` });
+                }
+              }
             }
           }
         }
