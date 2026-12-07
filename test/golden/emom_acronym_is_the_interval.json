@@ -81,7 +81,12 @@
     {
       "section": "—",
       "header": "4",
-      "timers": []
+      "timers": [
+        {
+          "label": "EMOM 10′",
+          "type": "emom"
+        }
+      ]
     },
     {
       "section": "—",

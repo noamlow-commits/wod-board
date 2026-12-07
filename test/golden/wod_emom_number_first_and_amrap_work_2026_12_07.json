@@ -1,0 +1,85 @@
+{
+  "data": {
+    "headers": [
+      "2",
+      "3",
+      "4"
+    ],
+    "rows": [
+      {
+        "label": "WOD",
+        "cells": [
+          {
+            "header": "2",
+            "lines": [
+              "skill- 6 min",
+              "kick up",
+              "head stand",
+              "__SPACER__",
+              "12 emom",
+              "1# 30-50 sec Hand Stand On Wall- facing",
+              "2# 16-20 Shoulder taps on wall or box/ walking 10-5 m",
+              "3# 20 sec hollow hold 20 sec hollow rock 20 sec single v-ups"
+            ]
+          },
+          {
+            "header": "3",
+            "lines": [
+              "3 min amrap, 1 min rest x4 (2 sets)",
+              "1# 20/15 cal machine",
+              "max double hang DB snatch",
+              "__SPACER__",
+              "2# 20/15 T2B/ 20 V UPS",
+              "15 squat jump",
+              "max wall walk/ push up"
+            ]
+          },
+          {
+            "header": "4",
+            "lines": [
+              "3 min work, 1 min rest x4",
+              "1# a",
+              "2# b"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "timers": [
+    {
+      "section": "WOD",
+      "header": "2",
+      "timers": [
+        {
+          "label": "6′ skill",
+          "type": "amrap"
+        },
+        {
+          "label": "EMOM 12′",
+          "type": "emom"
+        }
+      ]
+    },
+    {
+      "section": "WOD",
+      "header": "3",
+      "timers": [
+        {
+          "label": "×4 · AMRAP 3′ / 1′ rest",
+          "type": "tabata"
+        }
+      ]
+    },
+    {
+      "section": "WOD",
+      "header": "4",
+      "timers": [
+        {
+          "label": "×4 · 3′ work / 1′ rest",
+          "type": "tabata"
+        }
+      ]
+    }
+  ]
+}

@@ -52,6 +52,16 @@ fs.mkdirSync(GOLDEN_DIR, { recursive: true });
 // To add a case: append here and run with --update to capture its baseline.
 // ─────────────────────────────────────────────────────────────────────────
 const FIXTURES = [
+  { name: "wod_emom_number_first_and_amrap_work_2026_12_07",
+    note: "Noam 2026-12-07: 'in the WOD — the time settings are quite clear'. WOD 2: 'skill- 6 min' … '12 emom' over 3 stations showed only the 6′ clock — '12 emom' (number BEFORE the word, no unit) was not read, while 'emom 12' and '12 min emom' were. WOD 3: '3 min amrap, 1 min rest x4 (2 sets)' showed only a lone AMRAP 3′ — the work/rest reader knew only the word 'work'. Now 'amrap' stands for the work side, and like AMRAP / rest / AMRAP… it ends on the last AMRAP: ×4 · AMRAP 3′ / 1′ rest = 15:00. Columns 2 and 3 are verbatim; 4 is the negative control: a plain '3 min work, 1 min rest x4' keeps its label and its last rest.",
+    expectTimers: ["6′ skill", "EMOM 12′", "×4 · AMRAP 3′ / 1′ rest", "×4 · 3′ work / 1′ rest"],
+    expectTimerOrder: [["6′ skill", "EMOM 12′"]],
+    forbidTimers: ["AMRAP 3′"],
+    ignoreFacts: ["30-50 sec", "20 sec", "50 sec"],
+    rows: [["", "2", "3", "4"],
+           ["WOD", "skill- 6 min\nkick up\nhead stand\n\n12 emom \n1# 30-50 sec Hand Stand On Wall- facing\n2# 16-20 Shoulder taps on wall or box/ walking 10-5 m\n3# 20 sec hollow hold 20 sec hollow rock 20 sec single v-ups",
+            "3 min amrap, 1 min rest x4 (2 sets)\n1# 20/15 cal machine\nmax double hang DB snatch\n\n2# 20/15 T2B/ 20 V UPS\n15 squat jump\nmax wall walk/ push up\n\n",
+            "3 min work, 1 min rest x4\n1# a\n2# b"]] },
   { name: "warmup_two_clocks_2026_12_07",
     note: "Noam 2026-12-07: 'build two clocks in today's warm-up'. Her WOD 1: '3 min s.ux1' / '2 sets' / '10 cuban press' / '20 sec hollow hold' / '20 sec Planch Step 1'. Was NO clock: the lead '3 min s.ux1' was refused because 'x1' read as an interval spec. Now a trailing ×1 is 'once' → '3′ s.u'; and the '2 sets' block under a lead clock gets ONE count-up For Time over the sets (Noam's choice; no cap written, none invented). Column 2 is the verbatim cell; 3 is the negative control: '2 sets' alone stays clockless; 4: '3 min run x10' is still a spec, not a lead.",
     expectTimers: ["3′ s.u", "2 sets · For Time"],
@@ -513,7 +523,7 @@ const FIXTURES = [
     rows: [["", "1", "2", "3", "4", "5", "6", "7"],
            ["", "EMOM 1:30 x7", "AMRAP 150 sec", "12:30 AMRAP", "AMRAP 12:30", "#1 amrap 2:", "12' AMRAP\n10 burpees", "EMOM 1:30"]] },
   { name: "emom_acronym_is_the_interval",
-    note: "Noam 2026-10-01: EMOM is an acronym, Every Minute On the Minute, so the 1′ interval is WRITTEN by the word itself, and a written count makes a complete clock: '10 rounds EMOM' / 'EMOM x10' / '12 סבבים EMOM' → 10′ / 10′ / 12′. The first version of the shared format-length reader (step 2a, same day) left '10 rounds EMOM' clockless as 'no length written', which was wrong: the acronym IS the length. (Before step 2a it read EMOM 5′, taking the 5 from the next line.) Negative controls in the same fixture: a bare '10 EMOM' (no unit, no count word) stays unread, and 'EMOM' over '10 burpee' stays clockless, because that 10 is a rep count on its own line. Each shape is alone in its cell.",
+    note: "Noam 2026-10-01: EMOM is an acronym, Every Minute On the Minute, so the 1′ interval is WRITTEN by the word itself, and a written count makes a complete clock: '10 rounds EMOM' / 'EMOM x10' / '12 סבבים EMOM' → 10′ / 10′ / 12′. The first version of the shared format-length reader (step 2a, same day) left '10 rounds EMOM' clockless as 'no length written', which was wrong: the acronym IS the length. (Before step 2a it read EMOM 5′, taking the 5 from the next line.) Negative control in the same fixture: 'EMOM' over '10 burpee' stays clockless. ⭐ 2026-12-07 (Noam, her WOD 2 '12 emom'): a bare '10 EMOM' is NOW READ as 10′ — it was a conservative negative control here, but 'EMOM 10' (number after) was always 10′, and the same meaning must give the same clock whichever side the number sits on (CLAUDE.md 'Her spacing is not meaning'). 'EMOM' over '10 burpee' stays clockless, because that 10 is a rep count on its own line. Each shape is alone in its cell.",
     expectTimers: ["EMOM 10′", "EMOM 12′"],
     forbidTimers: ["EMOM 5′", "EMOM 1′"],
     rows: [["", "1", "2", "3", "4", "5"],
