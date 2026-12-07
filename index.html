@@ -4384,6 +4384,28 @@
             for (let k = results.length - 1; k >= 0; k--)
               if (results[k].type === 'amrap' && results[k].totalSeconds === workSec) results.splice(k, 1);
           }
+          // "(S sets)" over P stations, with ×K = S × P (2026-12-07, Noam: WOD 3
+          // "3 min amrap, 1 min rest x4 (2 sets)" over 1# / 2# is "3 minutes,
+          // then another 3, then a minute of rest — all of that ×2"). The rest
+          // sits after each SET (one pass over the stations), not after every
+          // station. Built from written numbers only: K, S and the station
+          // count must multiply exactly, otherwise the plain ×K below stands.
+          const setsParen = ln.match(/\(\s*([2-9]|1\d)\s*sets?\s*\)/i);
+          const stationCount = lines.filter(l => STATION_LINE_RE.test(String(l || ''))).length;
+          if (setsParen && stationCount >= 2 && rounds === parseInt(setsParen[1]) * stationCount) {
+            const S = parseInt(setsParen[1]);
+            const phases = [];
+            for (let k = 0; k < S; k++) {
+              for (let st = 0; st < stationCount; st++)
+                phases.push({ type: 'work', seconds: workSec, label: `${workIsAmrap ? 'AMRAP ' : ''}${fmtDur(workSec)} · ${st + 1}#` });
+              if (k < S - 1 || !endsOnLastAmrap) phases.push({ type: 'rest', seconds: restSec });
+            }
+            const totalSec = phases.reduce((a, ph) => a + ph.seconds, 0);
+            results.push({
+              type: 'tabata', phases, rounds, skipLastRest: endsOnLastAmrap,
+              label: `${S} sets · ${stationCount}×${workIsAmrap ? 'AMRAP ' : ''}${fmtDur(workSec)} + ${fmtDur(restSec)} rest (${fmtDur(totalSec)})`
+            });
+          } else
           results.push({
             type: 'tabata', workSeconds: workSec, restSeconds: restSec,
             rounds, skipLastRest: endsOnLastAmrap,

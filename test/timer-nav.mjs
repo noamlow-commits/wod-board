@@ -600,6 +600,25 @@ console.log('\nA stale remote timer command is not replayed on load');
      r.n === 1 && r.total === 1920 && r.a === 'work' && r.b === 'rest' && r.c === 'work', JSON.stringify(r));
 }
 
+// ── "(S sets)" over P stations: the rest follows each SET (Noam, 2026-12-07).
+// WOD 3: "3 min amrap, 1 min rest x4 (2 sets)" over 1# / 2# = 1# 3′ · 2# 3′ ·
+// rest 1′ · 1# 3′ · 2# 3′ = 13:00 (ends on the last AMRAP).
+{
+  const r = await page.evaluate(() => {
+    const cell = '3 min amrap, 1 min rest x4 (2 sets)\n1# 20/15 cal machine\nmax double hang DB snatch\n\n2# 20/15 T2B/ 20 V UPS\n15 squat jump\nmax wall walk/ push up\n\n';
+    const d = parseAppsScriptData([['', '3'], ['WOD', cell]]); const x = d.rows[0].cells[0];
+    const cs = extractTimerConfigs(x.lines, x.header, 0) || [];
+    if (cs.length !== 1) return { n: cs.length };
+    configureTimer(cs[0].type, cs[0]); const total = getTimerTotalMs() / 1000;
+    const at = s => tabataPhaseAt(s * 1000).phase;
+    const out = { n: 1, total, seq: [0, 179, 180, 359, 360, 419, 420, 600, 779].map(at).join(',') };
+    timerType = null; timerConfig = {}; timerState = 'idle';
+    return out;
+  });
+  ok('2 sets over 2 stations: 3′ · 3′ · 1′ rest · 3′ · 3′ = 13:00, the rest only between sets',
+     r.n === 1 && r.total === 780 && r.seq === 'work,work,work,work,rest,rest,work,work,work', JSON.stringify(r));
+}
+
 // ── The buttons stay where they are (coach, 2026-10-11: "the buttons move
 // when you go from screen to screen"). Measured on a real render at 1080p:
 // the bottom nav slid 63px every time a clock appeared or a stage change
