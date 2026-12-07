@@ -54,10 +54,10 @@ fs.mkdirSync(GOLDEN_DIR, { recursive: true });
 const FIXTURES = [
   { name: "wod_emom_number_first_and_amrap_work_2026_12_07",
     note: "Noam 2026-12-07: 'in the WOD — the time settings are quite clear'. WOD 2: 'skill- 6 min' … '12 emom' over 3 stations showed only the 6′ clock — '12 emom' (number BEFORE the word, no unit) was not read, while 'emom 12' and '12 min emom' were. WOD 3: '3 min amrap, 1 min rest x4 (2 sets)' showed only a lone AMRAP 3′ — the work/rest reader knew only the word 'work'. Now 'amrap' stands for the work side, and like AMRAP / rest / AMRAP… it ends on the last AMRAP: ×4 · AMRAP 3′ / 1′ rest = 15:00. Columns 2 and 3 are verbatim; 4 is the negative control: a plain '3 min work, 1 min rest x4' keeps its label and its last rest.",
-    expectTimers: ["6′ skill", "EMOM 12′", "2 sets · 2×AMRAP 3′ + 1′ rest (13′)", "×4 · 3′ work / 1′ rest"],
-    // ⭐ same day, Noam: WOD 3 is "3 minutes, then another 3, then a minute of rest — all ×2": the rest follows each SET over the two stations (x4 = 2 sets × 2 stations).
+    expectTimers: ["6′ skill", "EMOM 12′", "×4 · AMRAP 3′ / 1′ rest", "×4 · 3′ work / 1′ rest"],
+    // ⭐ same day, Noam (after a misreading was briefly shipped as v189): WOD 3 is 3′ work · 1′ rest · 3′ work · 1′ rest, all ×2 — the rest follows EVERY station; "(2 sets)" does not move it.
     expectTimerOrder: [["6′ skill", "EMOM 12′"]],
-    forbidTimers: ["AMRAP 3′", "×4 · AMRAP 3′ / 1′ rest"],
+    forbidTimers: ["AMRAP 3′", "2 sets · 2×AMRAP 3′ + 1′ rest (13′)"],
     ignoreFacts: ["30-50 sec", "20 sec", "50 sec"],
     rows: [["", "2", "3", "4"],
            ["WOD", "skill- 6 min\nkick up\nhead stand\n\n12 emom \n1# 30-50 sec Hand Stand On Wall- facing\n2# 16-20 Shoulder taps on wall or box/ walking 10-5 m\n3# 20 sec hollow hold 20 sec hollow rock 20 sec single v-ups",

@@ -600,9 +600,10 @@ console.log('\nA stale remote timer command is not replayed on load');
      r.n === 1 && r.total === 1920 && r.a === 'work' && r.b === 'rest' && r.c === 'work', JSON.stringify(r));
 }
 
-// ── "(S sets)" over P stations: the rest follows each SET (Noam, 2026-12-07).
-// WOD 3: "3 min amrap, 1 min rest x4 (2 sets)" over 1# / 2# = 1# 3′ · 2# 3′ ·
-// rest 1′ · 1# 3′ · 2# 3′ = 13:00 (ends on the last AMRAP).
+// ── "(S sets)" does NOT move the rest (Noam, 2026-12-07 — corrected the same
+// day after a misreading shipped as v189). WOD 3: "3 min amrap, 1 min rest x4
+// (2 sets)" over 1# / 2# = 3′ work · 1′ rest after EVERY station, ×4, ending on
+// the last AMRAP: 15:00.
 {
   const r = await page.evaluate(() => {
     const cell = '3 min amrap, 1 min rest x4 (2 sets)\n1# 20/15 cal machine\nmax double hang DB snatch\n\n2# 20/15 T2B/ 20 V UPS\n15 squat jump\nmax wall walk/ push up\n\n';
@@ -611,12 +612,12 @@ console.log('\nA stale remote timer command is not replayed on load');
     if (cs.length !== 1) return { n: cs.length };
     configureTimer(cs[0].type, cs[0]); const total = getTimerTotalMs() / 1000;
     const at = s => tabataPhaseAt(s * 1000).phase;
-    const out = { n: 1, total, seq: [0, 179, 180, 359, 360, 419, 420, 600, 779].map(at).join(',') };
+    const out = { n: 1, total, seq: [0, 179, 180, 239, 240, 420, 480, 660, 720, 899].map(at).join(',') };
     timerType = null; timerConfig = {}; timerState = 'idle';
     return out;
   });
-  ok('2 sets over 2 stations: 3′ · 3′ · 1′ rest · 3′ · 3′ = 13:00, the rest only between sets',
-     r.n === 1 && r.total === 780 && r.seq === 'work,work,work,work,rest,rest,work,work,work', JSON.stringify(r));
+  ok('"(2 sets)" over 2 stations: 3′ work · 1′ rest after every station ×4 = 15:00 (the rest is not moved)',
+     r.n === 1 && r.total === 900 && r.seq === 'work,work,rest,rest,work,rest,work,rest,work,work', JSON.stringify(r));
 }
 
 // ── The buttons stay where they are (coach, 2026-10-11: "the buttons move
