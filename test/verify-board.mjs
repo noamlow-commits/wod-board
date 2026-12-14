@@ -1357,6 +1357,12 @@ const layoutFails = [];
   const ok = cols.length > 0 && colOf("emom 14:") >= 0 && colOf("emom 14:") === colOf("*5 pull up") && colOf("*5 pull up") === colOf("15 air squat")
     && colOf("sceald:") !== colOf("emom 14:") && cols[colOf("15 air squat")].indexOf("*5 pull up") === cols[colOf("15 air squat")].indexOf("10 push up") - 1;
   if (!ok) layoutFails.push(`starred prescription: Cindy's lines not together under the EMOM — ${JSON.stringify(cols)}`);
+  // ⭐ same day, Noam: "the 5 10 15 belong under station 1" — the definition
+  // reads right below "1# 1 set of cindy", before "2#" (footnoteOrder).
+  const c0 = cols[colOf("1# 1 set of cindy")] || [];
+  const i1 = c0.indexOf("1# 1 set of cindy");
+  if (!(i1 >= 0 && c0[i1 + 1] === "*5 pull up" && c0[i1 + 3] === "15 air squat" && c0.indexOf("2# 8/10 cal") === i1 + 4))
+    layoutFails.push(`starred definition: not directly under station 1# — ${JSON.stringify(c0)}`);
   await page7.close();
 }
 
