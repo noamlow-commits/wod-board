@@ -3828,6 +3828,36 @@
       });
       return at;
     }
+    // ── A starred definition goes UNDER the station it defines (2026-12-14,
+    // Noam: "the 5 10 15 belong under station 1"). Her WOD 3: "1# 1 set of
+    // cindy" / "2# 8/10 cal" · blank · "*5 pull up / 10 push up / 15 air
+    // squat". The star block is Cindy's definition; she wrote it after the
+    // stations, the class reads it under 1#. Display order only — nothing is
+    // rewritten and no clock changes. Narrow on purpose: the block must open
+    // with "*<number> <exercise>" right after a blank line, and the target is
+    // the nearest station ABOVE it that names a set ("set of <name>").
+    // Returns the display order as indexes into `lines`.
+    function footnoteOrder(lines) {
+      const n = (lines || []).length;
+      const order = [...Array(n).keys()];
+      const blank = l => !l || !String(l).trim() || l === '__SPACER__';
+      for (let s = 1; s < n; s++) {
+        if (!blank(lines[s - 1]) || !/^\s*\*\s*\d+\s*[A-Za-z\u0590-\u05FF]/.test(lines[s] || '')) continue;
+        let e = s;
+        while (e + 1 < n && !blank(lines[e + 1]) && !/:\s*$/.test(String(lines[e + 1]))) e++;
+        let t = -1;
+        for (let i = s - 2; i >= 0; i--) {
+          if (blank(lines[i])) break;   // only the station list directly above
+          if (STATION_LINE_RE.test(String(lines[i] || '')) && /\bsets?\s+of\s+[A-Za-z\u0590-\u05FF]/i.test(lines[i])) { t = i; break; }
+        }
+        if (t < 0) continue;
+        const moved = order.slice(s, e + 1);
+        const rest = order.filter((k, j) => j <= t || (j > t && j < s - 1) || j > e);
+        const at = rest.indexOf(t) + 1;
+        return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
+      }
+      return order;
+    }
     function orderNotesLast(lines, inWarmupAt) {
       const out = [];
       let seg = [];
@@ -3844,7 +3874,8 @@
         }
         seg = [];
       };
-      (lines || []).forEach((line, idx) => {
+      footnoteOrder(lines || []).forEach((idx) => {
+        const line = lines[idx];
         if (PART_HEADER_RE.test(line) && seg.length) flush();
         seg.push({ line, idx, isNote: isNoteLine(line, { inWarmup: !!(inWarmupAt && inWarmupAt(idx)) }), firstNote: false });
       });
