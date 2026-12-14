@@ -3794,7 +3794,11 @@
       if (!t || t === '__SPACER__') return false;
       if (isStructuralLine(t)) return false;                 // part / group / set / station headers stay put (step 3)
       if (isHeIntervalSpec(t)) return false;                 // "מנוחה 2 דקות" / "עבודה 40 שניות" are the workout, stay put
-      if (/^\*/.test(t)) return true;                        // "*"-note
+      // "*"-note — but "*5 pull up" is a PRESCRIPTION (2026-12-07… -12-14, her
+      // WOD 3: "1 set of cindy" / … / "*5 pull up / 10 push up / 15 air squat"
+      // — the asterisk points at Cindy's definition). A star followed by a
+      // number and an exercise word is workout, and stays where she wrote it.
+      if (/^\*/.test(t) && !/^\*\s*\d+\s*(?!(?:sec(?:ond)?s?|min(?:ute)?s?|s|m|rest|שניות|דקות|דקה)(?![A-Za-z]))[A-Za-z\u0590-\u05FF]/i.test(t)) return true;
       if (/\bgoal\b/i.test(t) || /מטרה/.test(t)) return true; // goal line
       if (/^\W*rx\b/i.test(t)) return true;                  // LEADING rx/rx+ scaling ("RX 15", "rx+ 4000 m run") — never "20 wall ball (rx 9/6)"
       if (/^\W*(weights?|scal(e|ing))\b/i.test(t)) return true;
@@ -7818,6 +7822,8 @@
       // Highlight numbers at start of line (reps). "12/10" too — a men/women
       // pair of reps/calories ("12/10 cal row", 2026-10-12) reads like its siblings.
       html = html.replace(/^(\d+[\-x×\/]?\d*)\s/, '<span class="rep-number">$1</span> ');
+      // …and behind her footnote star ("*5 pull up", 2026-12-14) like its siblings.
+      html = html.replace(/^\*\s*(\d+[\-x×\/]?\d*)\s/, '*<span class="rep-number">$1</span> ');
 
       // RX / RX+ scaling marker inline in an exercise line — "rx+ 4000 m run"
       // (2026-07-27). Standalone word only: \b on both sides of "rx" (the "+"
@@ -8081,7 +8087,12 @@
             if (!it || it.type !== 'line' || it.isSpacer) return -1; // never start on a blank
             if (it.isNote) return -1;                                // notes stay under their work
             const prev = allItems[i - 1];
-            if (prev && prev.isSpacer) return 3;                     // start of a new block
+            // start of a new block — and a block that OPENS with its own header
+            // line ("sceald:", "B- buy in:") is a stronger break than one that
+            // opens with an exercise (2026-12-14: her "*5 pull up / 10 push up /
+            // 15 air squat" belongs under the EMOM it explains, the scaled block
+            // beside it — the two blank-line breaks scored a tie before).
+            if (prev && prev.isSpacer) return (it.isSubHeaderLine || (it.html && it.html.includes('sub-header'))) ? 3.4 : 3;
             if (it.isGroupHeader) return 2;                          // A./B./C. group
             if (it.isSubGroupHeader || it.isStation || it.isSubHeaderLine
                 || (it.html && it.html.includes('sub-header'))) return 1;

@@ -1057,11 +1057,11 @@ const stationCatFails = [];
 // ── Plan step 3 (2026-10-01): a STRUCTURAL line is never a note ──
 // isNoteLine moved Hebrew-dominant group / set / station headers BELOW the
 // exercises they open ("A. סקוואט אחורי" rendered after its own 5x5).
-const NOTE_NEVER_STRUCTURAL = ["A. סקוואט אחורי", "A1. סקוואט אחורי", "Set 2: מקסימום", "סט 1: 5 חזרות",
+const NOTE_NEVER_STRUCTURAL = ["*5 pull up", "A. סקוואט אחורי", "A1. סקוואט אחורי", "Set 2: מקסימום", "סט 1: 5 חזרות",
   "תחנה 1: חתירה 500", "B. t.c 12", "1. ריצה 400", "1# חתירה", "#2 סקוואט"];
 // ...and the notes it must keep (the positive case, so the guard can't just
 // switch notes off): her Hebrew explanation, a * note, a goal line.
-const NOTE_STILL_NOTE = ["*המטרה לצבור כמה שיותר", "מטרה: לא לעצור", "נשארים בכל תחנה ארבע סטים"];
+const NOTE_STILL_NOTE = ["*המטרה לצבור כמה שיותר", "מטרה: לא לעצור", "נשארים בכל תחנה ארבע סטים", "* scale to ring rows", "*20 sec rest between"];
 // ── Decision 1 (2026-10-01): counts get their OWN colour (count-badge) ──
 const COUNT_BADGE_CHECKS = [
   { line: "5 sets", expect: "×5" }, { line: "x 3", expect: "×3" }, { line: "× 4", expect: "×4" },
@@ -1331,6 +1331,33 @@ const layoutFails = [];
   const three = await part0([["b", "", "1", "2"], ["", "WOD", LONG + "cat cow\nthread the needle\n", "for time:\n50 burpee"]]);
   if (three.footer.length) layoutFails.push(`closing block: a 3-line block was lifted — ${JSON.stringify(three)}`);
   await page6.close();
+}
+
+// ── A starred prescription stays with the block it explains (2026-12-14) ──
+// Her WOD 3: "emom 14: / 1# 1 set of cindy / 2# 8/10 cal" · blank ·
+// "*5 pull up / 10 push up / 15 air squat" · blank · "sceald: / 5 ring row /
+// 5 push up". "*5 pull up" was taken for a note and floated to the END of the
+// cell, under the scaled block; and the column break tied between the two
+// blank lines. Now the star+number line is workout, and a blank followed by
+// a header ("sceald:") is the stronger break: Cindy's three lines sit under
+// the EMOM, the scaled block beside them.
+{
+  const page7 = await context.newPage();
+  await page7.goto(INDEX, { waitUntil: "domcontentloaded" });
+  await page7.waitForFunction(() => typeof window.renderWorkout === "function", { timeout: 8000 });
+  const cols = await page7.evaluate((rows) => {
+    window.renderWorkout(window.parseAppsScriptData(rows));
+    const b = document.querySelector('#wodArea .part-block[data-part-idx="2"]');
+    if (!b) return [];
+    return [...b.querySelectorAll(".flow-col")].map((c) => [...c.querySelectorAll(".exercise-line")].map((e) => (e.textContent || "").trim()).filter(Boolean));
+  }, [["b", "", "1", "2", "3"], ["", "WOD", "2 min s.u/ du\nTaBATA \n1#Arch \n2# Hollow\n3# סיבובי מקל\n4# deadhang",
+      "kip pull up: 20 MIN TOTAL\nA1\nB3. Kte or kipping leg raises \nThen Kipping Pull Ups (Can use band):\nB4. 2 Sec Chin Up Hold + Push to Kip X 3\n\nEMOM 12:\n1# 5 strict pull up+ 5-10 kip t2b\n2# 5 strict t2b+ 5-10 kip pull up\n3# rest",
+      "emom 14:\n1# 1 set of cindy\n2# 8/10 cal\n\n*5 pull up\n10 push up\n15 air squat\n\nsceald: \n5 ring row\n5 push up"]]);
+  const colOf = (t) => cols.findIndex((c) => c.includes(t));
+  const ok = cols.length > 0 && colOf("emom 14:") >= 0 && colOf("emom 14:") === colOf("*5 pull up") && colOf("*5 pull up") === colOf("15 air squat")
+    && colOf("sceald:") !== colOf("emom 14:") && cols[colOf("15 air squat")].indexOf("*5 pull up") === cols[colOf("15 air squat")].indexOf("10 push up") - 1;
+  if (!ok) layoutFails.push(`starred prescription: Cindy's lines not together under the EMOM — ${JSON.stringify(cols)}`);
+  await page7.close();
 }
 
 // Detection-branch coverage, accumulated across every fixture.
