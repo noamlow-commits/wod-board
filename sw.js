@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cf-gush-v193';
+const CACHE_NAME = 'cf-gush-v194';
 const URLS_TO_CACHE = [
   './',
   './my.html',

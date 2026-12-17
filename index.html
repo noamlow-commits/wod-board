@@ -4201,6 +4201,16 @@
       // not the literal ×3.) Deliberately NOT a bare "6 rounds" line — that
       // form is "N sets OF the rotation" and is handled below by ×stations;
       // only the parenthetical / "…total" form is read as the final count.
+      // ── A bare ×N that cannot be a count is a TOTAL in minutes (Noam 17.12.2026) ──
+      // Her `every 2:00 minx 36 (3 sets)` over 6 stations: 36 is the block's
+      // minutes (6 × 3 × 2′), not 36 intervals — 72′ cannot be one unit when the
+      // whole class, every unit together, is 60′. So a bare ×N whose literal
+      // reading (N intervals) runs past the class becomes N minutes, when N
+      // minutes is a whole number of intervals. Anything shorter stays literal
+      // (`EVEY 2:00 X3` = 6′, coach 14.7). Returns the total in seconds, or 0.
+      const CLASS_MINUTES = 60;
+      const xNAsTotalSec = (iv, n) => (iv > 0 && iv * n > CLASS_MINUTES * 60
+        && n <= CLASS_MINUTES && (n * 60) % iv === 0 && n * 60 >= 2 * iv) ? n * 60 : 0;
       const writtenTotalRounds = () => {
         const rm = text.match(/\((\d+)[^\S\r\n]*rounds?\)/i)
                 || text.match(/\b(\d+)[^\S\r\n]*rounds?[^\S\r\n]*total\b/i);
@@ -4674,16 +4684,20 @@
         // Modeled as an EMOM-style timer so the round transition is announced
         // mid-workout (essential when exercises change between rounds).
         // Sanity bounds rule out reps×weight ("10x5") and silly schedules.
-        const minXmRe = new RegExp(`\\b(${DUR_NUM})\\s*${MIN_WORD}\\s*[x×*]\\s*(\\d+)\\b`, 'gi');
+        // (?<!:) — never the `00` of an M:SS (`every 2:00 min x 36`, 17.12.2026:
+        // it read "00 min x 36", rejected it, and its consume() had already hidden
+        // the span from the every readers — no clock at all). It also consumes
+        // only what it ACCEPTS: a rejected span belongs to the next reader.
+        const minXmRe = new RegExp(`(?<!:)\\b(${DUR_NUM})\\s*${MIN_WORD}\\s*[x×*]\\s*(\\d+)\\b`, 'gi');
         while ((m = minXmRe.exec(text)) !== null) {
           if (isConsumed(m.index, m.index + m[0].length)) continue;
-          consume(m);
           // parseFloat, not parseInt (2026-10-01, audit F5): "every 1.5 min x7"
           // ran a 1′ clock. fmtDur keeps whole minutes byte-identical ("4′").
           const eachMin = parseFloat(m[1]);
           const xN = parseInt(m[2]);
           const rounds = setsAtEachStation(xN, m.index + m[0].length);   // q5
           if (eachMin >= 1 && eachMin <= 30 && xN >= 2 && xN <= 10 && minsToSec(eachMin) * rounds <= 90 * 60) {
+            consume(m);
             const iv = minsToSec(eachMin);
             results.push({ _line: lineOfIdx(m.index), type: 'emom', totalSeconds: iv * rounds, intervalSeconds: iv,
                            label: `${fmtDur(iv)} ×${rounds} (${fmtDur(iv * rounds)} total)`,
@@ -4743,16 +4757,25 @@
         // don't "fix" the asymmetry again without asking her.
         //
         // A written total still wins (no-invented-timer-values).
-        const everyExpRe = everyRe('\\s*(\\d+):(\\d{2})\\s*[x×*]\\s*(\\d+)', 'gi');
+        // An optional unit may sit between the interval and the ×: her
+        // `every 2:00 minx 36` (17.12.2026) — glued, so the board had no clock.
+        const everyExpRe = everyRe('\\s*(\\d+):(\\d{2})\\s*(?:min(?:ute)?s?\\.?)?\\s*[x×*]\\s*(\\d+)', 'gi');
         while ((m = everyExpRe.exec(text)) !== null) {
           if (isConsumed(m.index, m.index + m[0].length)) continue;
           consume(m);
           const iv = parseInt(m[1])*60 + parseInt(m[2]);
           const totalMin = writtenTotalMin();
-          // Written total wins; then an explicit "(N Rounds)"; then the header ×N.
-          const rounds = totalMin ? Math.round((totalMin * 60) / iv) : (writtenTotalRounds() || parseInt(m[3]));
+          // Written total wins; then an explicit "(N Rounds)"; then the header ×N
+          // — read as minutes when N intervals cannot fit in a class (xNAsTotalSec).
+          const asTotal = (!totalMin && !writtenTotalRounds()) ? xNAsTotalSec(iv, parseInt(m[3])) : 0;
+          const rounds = totalMin ? Math.round((totalMin * 60) / iv)
+                       : asTotal ? asTotal / iv : (writtenTotalRounds() || parseInt(m[3]));
           if (rounds < 1 || rounds > 60) continue;
-          const total = totalMin ? totalMin * 60 : iv * rounds;
+          const total = totalMin ? totalMin * 60 : asTotal || iv * rounds;
+          // Still longer than a class and nothing written says otherwise
+          // (`every 3:00 x 25` — 75′, and 25′ is not whole intervals): no
+          // automatic clock rather than an impossible one. ⏱＋ is the way out.
+          if (!totalMin && !writtenTotalRounds() && total > CLASS_MINUTES * 60) continue;
           results.push({ _line: lineOfIdx(m.index), type: 'emom', totalSeconds: total, intervalSeconds: iv,
                          label: `Every ${m[1]}:${m[2]} ×${rounds} (${Math.round(total / 60)}′)` });
         }
@@ -4819,10 +4842,12 @@
             let total = 0;
             if (totalMin) total = Math.round(totalMin * 60);
             else if (m[10]) total = minsToSec(m[10]);
+            else if (m[8]) total = xNAsTotalSec(iv, rounds);   // bare ×N past a class = minutes
             if (total) rounds = Math.round(total / iv);
             if (!rounds || rounds < 2 || rounds > 60) continue;
             if (!total) total = iv * rounds;
             if (total > 90 * 60) continue;
+            if (!totalMin && !m[10] && total > CLASS_MINUTES * 60) continue;   // longer than a class: see everyExpRe
             consume(m);
             results.push({ _line: lineOfIdx(m.index), type: 'emom', totalSeconds: total, intervalSeconds: iv,
                            label: `Every ${fmtDur(iv)} ×${rounds} (${fmtDur(total)})` });

@@ -1,0 +1,61 @@
+{
+  "data": {
+    "headers": [
+      "1",
+      "2"
+    ],
+    "rows": [
+      {
+        "label": "CARDIO",
+        "cells": [
+          {
+            "header": "1",
+            "lines": [
+              "amrap: 5",
+              "1 min s.u",
+              "8 s. run"
+            ]
+          },
+          {
+            "header": "2",
+            "lines": [
+              "every 2:00 minx 36 (3 sets)",
+              "1# run 300 m",
+              "2# max burpee to plate",
+              "3# 300 m row",
+              "4# max wallball",
+              "5# 200 s.u/100 d.u",
+              "6# max lunges with ball"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "timers": [
+    {
+      "section": "CARDIO",
+      "header": "1",
+      "timers": [
+        {
+          "label": "AMRAP 5′",
+          "type": "amrap"
+        },
+        {
+          "label": "1′ s.u",
+          "type": "amrap"
+        }
+      ]
+    },
+    {
+      "section": "CARDIO",
+      "header": "2",
+      "timers": [
+        {
+          "label": "Every 2:00 ×18 (36′)",
+          "type": "emom"
+        }
+      ]
+    }
+  ]
+}

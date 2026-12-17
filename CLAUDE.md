@@ -83,12 +83,15 @@ Coach freely reorders, adds, and removes columns. Never assume column index.
 | 11-16 | `30 sec work, 10 sec restx3 sets` | no clock (`rest x3 sets` gave one) | the line splits at the x, and the on/off reader's `rest\b` failed on `restx`. `rest`/`off` may now touch the x |
 | 12-07 | `12 emom` (number before the word, no unit) | no clock, while `emom 12` gave EMOM 12′ | the before-form demanded a unit. Now optional, as it was after the word |
 | 12-07 | `3 min amrap, 1 min rest x4` | a lone `AMRAP 3′` | the work/rest reader knew only `work`. `amrap` may stand there, and it ends on the last AMRAP like `AMRAP / rest / AMRAP` (15:00) |
+| 12-17 | `every 2:00 minx 36 (3 sets)` over 1#–6# | no clock | `minXmRe` read the `00` after the colon as "00 min x 36", rejected it, and its `consume()` had already hidden the line; the glued `minx` broke `everyExpRe`. And 36 is minutes: see the next rule |
 
 **Rules:**
 - A missing or extra space, a comma with no space after it, an `x` glued to a word, and a number glued to a keyword are **spellings, not meanings**. A reader must accept them or say why not.
 - A guard against one shape (a decimal `2,5`, a mid-number match) must be **as narrow as that shape**. Refuse a comma *between digits*, not every comma.
 - An M:SS value carries its own unit (the colon). A plain number still needs one.
 - Two spellings of one workout must give **the same clock, length included**.
+- **A reader consumes only what it accepts.** A rejected match must leave the span for the next reader (`minXmRe`, 12-17).
+- **A class is 60 minutes, all units together (Noam 2026-12-17).** A bare `×N` whose literal reading (N intervals) is longer than that is **N minutes**, when N minutes is a whole number of intervals (`every 2:00 x 36` = 18 × 2:00). If not, there is no automatic clock (`every 3:00 x 25`). Short `×N` stays literal (`EVEY 2:00 X3` = 6′, coach 14.7). One helper, `xNAsTotalSec`.
 
 **Process when a clock is wrong on the TV:**
 1. Read her cell **verbatim** from the sheet, including stray marks such as the RLM `\u200f`.

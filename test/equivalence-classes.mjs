@@ -192,3 +192,9 @@ export const DISPLAY = [
   { id: "parts_header", title: "Part headers",
     lines: ["part 1:", "Part 1 -", "PART1", "PART 1", "חלק 1", "חלק ראשון", "חלק א'", "part 1: AMRAP 8", "חלק 1: AMRAP 8", "Part 1 - 8 min", "חלק 1: 8 דקות"] },
 ];
+
+// ── A bare ×N too long for a class = total minutes (coach's cell + Noam, 2026-12-17) ──
+// 18 intervals of 2:00 = 36′. Her `every 2:00 minx 36` had no clock at all.
+add("every2_total36", "every 2:00, 36 minutes total (×36 read as minutes)", { type: "emom", interval: 120, total: 2160 },
+  ["every 2:00 minx 36", "every 2:00 min x 36", "every 2:00 x 36", "every 2:00 x36", "every2:00 x 36",
+   "every 2 min x 36", "every 2:00 x 18", "every 2:00 x 36 (3 sets)"].map(v => v + "\n1# run 300 m\n2# max burpee to plate\n3# 300 m row\n4# max wallball\n5# 200 s.u/100 d.u\n6# max lunges with ball"));
