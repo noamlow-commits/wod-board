@@ -755,7 +755,8 @@ console.log('\nA stale remote timer command is not replayed on load');
     noRest.phases === 18 && noRest.a.join() === 'work,1,1' && noRest.b.join() === 'work,2,2' && noRest.z.join() === 'work,18,18',
     JSON.stringify(noRest));
   ok('a MISSING rest still takes the classic 10″', await p4.evaluate(`(() => { configureTimer('tabata', { workSeconds: 20, rounds: 8 }); return getTimerTotalMs() === 240000; })()`));
-  ok('the ⏱＋ form says 0 means none', await p4.evaluate(`tsuFieldsFor('tabata', {}).some(f => f.key === 'restSeconds' && f.min === 0 && /0=ללא/.test(f.label))`));
+  ok('the ⏱＋ form shows rest 0 as "ללא"', await p4.evaluate(`(() => { TimerSetup.openFromDetected(); TimerSetup.seedDefaults('tabata'); TimerSetup.draft.restSeconds = 0; TimerSetup.render();
+      const t = document.getElementById('tsuBody').textContent; TimerSetup.close(); return /ללא/.test(t) && tsuFieldsFor('tabata', {}).some(f => f.key === 'restSeconds' && f.min === 0); })()`));
 
   // (3) "1 min work, 2 min rest" ×6 — entering the rest after set 1 showed →R2.
   const roundIn = async (ms) => p4.evaluate(`(() => {

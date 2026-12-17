@@ -9023,7 +9023,7 @@
         // work phase (buildWorkoutTimeline caps a phase at 90 min).
         case 'tabata':  return [
           { key: 'workSeconds', label: 'עבודה', kind: 'time', min: 5, max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
-          { key: 'restSeconds', label: 'מנוחה (0=ללא)', kind: 'time', min: 0, max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
+          { key: 'restSeconds', label: 'מנוחה', kind: 'time', min: 0, zeroLabel: 'ללא', max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
           { key: 'rounds', label: 'סיבובים', kind: 'rounds', min: 1, max: 50, step: 1, steps: TSU_STEPS_ROUNDS },
           { key: 'skipLastRest', label: 'דלג מנוחה אחרונה', kind: 'toggle' }
         ];
@@ -9139,6 +9139,9 @@
             if (f.kind === 'toggle') disp = this.getFieldValue(f) ? 'כן' : 'לא';
             else if (editing) disp = (f.kind === 'time') ? tsuFmt(tsuBufToSec(this.buffer)) : this.buffer;
             else disp = (f.kind === 'time') ? tsuFmt(this.getFieldValue(f)) : String(this.getFieldValue(f));
+            // Rest 0 reads "ללא" (no rest), not 0:00 — a longer LABEL squeezed the
+            // row and clipped its −5″ button (2026-12-17), so the value says it.
+            if (!editing && f.zeroLabel && !this.getFieldValue(f)) disp = f.zeroLabel;
             // Toggle: the value itself is the click target (no +/- stepper).
             if (f.kind === 'toggle') {
               return `<div class="tsu-row ${focused ? 'tsu-focus' : ''}" ${click}><span class="tsu-label">${f.label}</span><span class="tsu-value tsu-toggle">${disp}</span></div>`;
