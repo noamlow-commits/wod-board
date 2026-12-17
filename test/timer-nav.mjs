@@ -730,6 +730,94 @@ console.log('\nA stale remote timer command is not replayed on load');
   await p3.close();
 }
 
+// ── Coach 2026-12-17 (two voice notes): rest 0 = no rest · the set number
+// moves only when WORK starts · the clock may sit on the SIDE ──────────────
+{
+  console.log('\nCoach 2026-12-17: no rest, set number in rest, clock on the side');
+  const p4 = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await p4.addInitScript(() => { localStorage.setItem('wodboard-gym-pin', '1986'); localStorage.removeItem('wodboard-clock-side'); });
+  await p4.route('**/*', r => (r.request().url().startsWith('file:') ? r.continue() : r.abort()));
+  p4.on('pageerror', e => { if (/^_\w+Cb_\d+ is not defined$/.test(e.message)) return; fail++; console.log('❌ pageerror: ' + e.message); });
+  await p4.goto(INDEX);
+  await p4.waitForFunction('typeof renderWorkout === "function"');
+
+  // (1) Her ⏱＋ setup with rest 0:00 — the clock used to add 10″ after every set
+  // (`restSeconds || 10`): 18 × 2:00 ran 39′ instead of 36′.
+  const noRest = await p4.evaluate(`(() => {
+    configureTimer('tabata', { workSeconds: 120, restSeconds: 0, rounds: 18 });
+    const total = getTimerTotalMs() / 60000;
+    const a = tabataPhaseAt(0), b = tabataPhaseAt(121000), z = tabataPhaseAt(36 * 60000 - 500);
+    return { total, phases: a.totalPhases, a: [a.phase, a.workRound, a.phaseIndex],
+             b: [b.phase, b.workRound, b.phaseIndex], z: [z.phase, z.workRound, z.phaseIndex] };
+  })()`);
+  ok('rest 0 = no rest: 18 × 2:00 is 36′, not 39′', noRest.total === 36, JSON.stringify(noRest));
+  ok('rest 0: one phase per set (18), every one WORK, numbered 1…18',
+    noRest.phases === 18 && noRest.a.join() === 'work,1,1' && noRest.b.join() === 'work,2,2' && noRest.z.join() === 'work,18,18',
+    JSON.stringify(noRest));
+  ok('a MISSING rest still takes the classic 10″', await p4.evaluate(`(() => { configureTimer('tabata', { workSeconds: 20, rounds: 8 }); return getTimerTotalMs() === 240000; })()`));
+  ok('the ⏱＋ form says 0 means none', await p4.evaluate(`tsuFieldsFor('tabata', {}).some(f => f.key === 'restSeconds' && f.min === 0 && /0=ללא/.test(f.label))`));
+
+  // (3) "1 min work, 2 min rest" ×6 — entering the rest after set 1 showed →R2.
+  const roundIn = async (ms) => p4.evaluate(`(() => {
+    resetTimer(); configureTimer('tabata', { workSeconds: 60, restSeconds: 120, rounds: 6 });
+    timerState = 'running'; timerElapsed = ${ms}; timerStartedAt = performance.now();
+    showFloatingTimerBar(); updateFloatingTimerBar();
+    return getTimerDisplayData().tabataPhase + ' ' + document.getElementById('ftbRound').textContent;
+  })()`);
+  const w1 = await roundIn(30000), r1 = await roundIn(90000), w2 = await roundIn(185000);
+  ok('set number: work of set 1 shows R1/6', /^work R1\/6\b/.test(w1), w1);
+  ok('set number: the rest AFTER set 1 still shows R1/6 (no →R2)', /^rest R1\/6\b/.test(r1) && !/→/.test(r1), r1);
+  ok('set number: it moves to R2/6 when work starts', /^work R2\/6\b/.test(w2), w2);
+  await p4.evaluate(`(() => { setDisplayMode('timer'); timerElapsed = 90000; renderTimerDisplay(); })()`);
+  const full = await p4.evaluate(`document.getElementById('timerArea').textContent`);
+  ok('set number: full-screen clock in rest shows "Round 1 / 6" too', /Round 1 \/ 6/.test(full) && !/→/.test(full), full.slice(0, 120));
+  await p4.evaluate(`(() => { resetTimer(); hideFloatingTimerBar(); setDisplayMode('wod'); })()`);
+
+  // (1) Clock on the side: six stations get the full height back.
+  await p4.evaluate(`(() => { renderWorkout(parseAppsScriptData([['', '1', '2'],
+      ['WOD', 'amrap 12\\n10 burpee', 'every 2:00 x 18\\n1# run 300 m\\n2# max burpee to plate\\n3# 300 m row\\n4# max wallball\\n5# 200 s.u/100 d.u\\n6# max lunges with ball']]));
+      setDisplayMode('wod'); sectionFilter = null; applySectionFilter(); partFocusIndex = 1; applyPartFocus(); })()`);
+  await p4.waitForTimeout(600);
+  const measure = `(() => {
+    const ws = [...document.querySelectorAll('#wodArea .part-block:not(.part-hidden) .exercise-line, #tvCenterOverlay.open .exercise-line')]
+      .filter(e => e.offsetParent && /burpee to plate/.test(e.textContent));
+    const line = ws[ws.length - 1];
+    const bar = document.getElementById('floatingTimerBar').getBoundingClientRect();
+    const r = line ? line.getBoundingClientRect() : null;
+    return { fs: line ? parseFloat(getComputedStyle(line).fontSize) : 0,
+             overlap: !!r && r.left < bar.right && r.right > bar.left && r.top < bar.bottom && r.bottom > bar.top,
+             side: document.documentElement.classList.contains('clock-side'),
+             btn: document.getElementById('ftbSideBtn').textContent.trim(),
+             stop: (b => [Math.round(b.left), Math.round(b.top)].join())(document.getElementById('ftbStopBtn').getBoundingClientRect()) };
+  })()`;
+  const noClock = await p4.evaluate(measure);
+  await p4.evaluate(`(() => { configureTimer('tabata', { workSeconds: 120, restSeconds: 0, rounds: 18 }); timerState = 'running'; timerStartedAt = performance.now(); showFloatingTimerBar(); updateFloatingTimerBar(); })()`);
+  await p4.waitForTimeout(900);
+  const top = await p4.evaluate(measure);
+  await p4.keyboard.press('l');
+  await p4.waitForTimeout(900);
+  const side = await p4.evaluate(measure);
+  ok('clock on top: the default, and its button offers "לצד"', !top.side && /לצד/.test(top.btn), JSON.stringify(top));
+  ok('key l puts the clock on the side, the button now offers "למעלה"', side.side && /למעלה/.test(side.btn), JSON.stringify(side));
+  ok('side clock: the stations are bigger than under the top clock', side.fs > top.fs * 1.2, `top ${top.fs}px · side ${side.fs}px · no clock ${noClock.fs}px`);
+  ok('side clock: no station line sits under the clock', !side.overlap && !top.overlap, JSON.stringify({ top: top.overlap, side: side.overlap }));
+  ok('side choice is kept for the next load', (await p4.evaluate(`localStorage.getItem('wodboard-clock-side')`)) === '1');
+  // Buttons never move: ⏹ in the side box sits in one place across states.
+  const stops = new Set();
+  for (const cfg of [`'tabata', { workSeconds: 60, restSeconds: 120, rounds: 6 }`, `'amrap', { totalSeconds: 720 }`, `'emom', { totalSeconds: 600, intervalSeconds: 60 }`]) {
+    await p4.evaluate(`(() => { configureTimer(${cfg}); timerState = 'running'; timerElapsed = 90000; timerStartedAt = performance.now(); updateFloatingTimerBar(); })()`);
+    await p4.waitForTimeout(150);
+    stops.add((await p4.evaluate(measure)).stop);
+  }
+  // ±2px: the centred action row lands on a half pixel (166.5) and rounds either way.
+  const xy = [...stops].map(v => v.split(',').map(Number));
+  const spread = k => Math.max(...xy.map(a => a[k])) - Math.min(...xy.map(a => a[k]));
+  ok('side clock: ⏹ עצור sits in ONE place for interval, AMRAP and EMOM', spread(0) <= 2 && spread(1) <= 2, [...stops].join(' | '));
+  await p4.evaluate(`toggleClockSide()`);
+  ok('pressing it again puts the clock back on top', (await p4.evaluate(`document.documentElement.classList.contains('clock-side') + ' ' + localStorage.getItem('wodboard-clock-side')`)) === 'false 0');
+  await p4.close();
+}
+
 await browser.close();
 console.log(`\n──────────────────────────────────────────────\n${pass} pass · ${fail} fail`);
 process.exit(fail ? 1 : 0);

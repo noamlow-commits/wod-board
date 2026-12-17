@@ -100,6 +100,8 @@ Coach freely reorders, adds, and removes columns. Never assume column index.
 ### Never a guessed number (2026-10-30)
 A count, a length or a cap on the wall must be one **she wrote**, or one her **written structure** gives (lettered blocks A/B/C, numbered stations 1#/2#, a written total). Never a default, and never "the number of lines". The last guess (`exerciseLines.length || 5`) put an 85-minute clock on a 32-minute workout the day it was finally seen on the real sheet. **If nothing written gives the number, there is no automatic clock.** The manual ⏱＋ timer is the escape hatch, not a guess.
 
+**The mirror rule: a written 0 is a number (2026-12-17).** `restSeconds || 10` turned her ⏱＋ rest of 0:00 into 10″ after every set (18 × 2:00 ran 39′, not 36′). A default fills a value that is **missing** (`== null`), never one that is **zero**. `tabataRestSec()` is the one reader; the phone remote (`coach.html`) follows the same rule.
+
 ### Data Source — Apps Script, not gviz
 **Do not use the gviz API for workout content.** It returns NULL for some columns (known bug, cause unknown).
 Use the `getWorkoutSheet` Apps Script endpoint which reads via `getDataRange().getValues()`.
@@ -216,6 +218,7 @@ via the `_doReload` indirection.
 | Space | Start/pause/resume timer (timer mode only) |
 | Backspace | Reset timer (timer mode only) |
 | n | Skip to next phase (chained/EMOM clocks) — same as the ⏭ הבא button |
+| l | Docked clock **top ⇄ side** — same as the clock's ◧ לצד / ⬒ למעלה button. Side = a left column, the workout keeps the full height (coach 2026-12-17: six stations were unreadable under the top clock). Kept per TV in `localStorage['wodboard-clock-side']` |
 | 7 | Full page reload (loads the latest deployed version) |
 | 🔄 button, top right | Same full reload, for the gym's basic remote with no number keys (2026-10-03). With a clock on the wall, the first press only arms it ("🔄 לחצי שוב", 4 s) and the second press reloads |
 | PageUp/PageDown, ChannelUp/ChannelDown | ◄ ► part navigation (board views only). **A stage change cancels any active clock** (2026-09-30) |

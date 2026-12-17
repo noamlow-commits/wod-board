@@ -1486,7 +1486,7 @@ function getTimerConfig() {
     };
     case 'tabata': return {
       workSeconds: parseInt(document.getElementById('tabata-work').value) || 20,
-      restSeconds: parseInt(document.getElementById('tabata-rest').value) || 10,
+      restSeconds: (v => Number.isFinite(v) && v >= 0 ? v : 10)(parseInt(document.getElementById('tabata-rest').value)),   // 0 = no rest (coach 2026-12-17)
       rounds: parseInt(document.getElementById('tabata-rounds').value) || 8
     };
     case 'mix': {

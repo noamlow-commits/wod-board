@@ -355,6 +355,57 @@
       height: 4px;
       border-radius: 2px;
     }
+    /* ── Clock on the SIDE (coach 2026-12-17) ──────────────────────────────
+       "The clock on the side and the whole workout bigger." Top-center costs the
+       workout ~40% of the height (six stations at half size). Here the clock is a
+       fixed column at the LEFT edge, anchored to the TOP (not centred: a centred
+       box would move its buttons whenever its height changes), and the workout
+       reserves --timer-side-w on its left instead of the top band. Split mode
+       keeps its own in-flow column, so none of this applies there. */
+    :root { --timer-side-w: 25vw; }
+    html.clock-side .main-content.timer-docked:not(.mode-split) .timer-dock {
+      top: 96px;
+      left: 0.6vw;
+      transform: none;
+      width: var(--timer-side-w);
+      max-width: var(--timer-side-w);
+      box-sizing: border-box;
+      white-space: normal;
+      padding: 0.6rem 0.4rem 0.9rem;
+    }
+    html.clock-side .main-content.timer-docked:not(.mode-split) .timer-dock #ftbTime {
+      font-size: 7.6vw;
+    }
+    html.clock-side .main-content.timer-docked:not(.mode-split) .timer-dock #ftbRound {
+      font-size: 2.9vw;
+      white-space: pre-line;   /* "R2/18" and "tot 34:00" on two lines */
+      min-height: 2.3em;       /* two lines reserved: the buttons below never move */
+    }
+    html.clock-side .main-content.timer-docked:not(.mode-split) .timer-dock .ftb-actions {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    html.clock-side .main-content.timer-docked:not(.mode-split) #wodArea {
+      padding-top: 0;
+      padding-left: calc(var(--timer-side-w) + 1.2vw);
+    }
+    html.clock-side #tvCenterOverlay.clock-reserve {
+      padding-top: 0.8rem;
+      padding-left: calc(var(--timer-side-w) + 1.2vw);
+    }
+    .main-content.mode-split #ftbSideBtn { display: none; }
+    #ftbSideBtn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      color: #e5e7eb;
+      border-radius: 0.5rem;
+      cursor: pointer;
+    }
+    .main-content.timer-docked:not(.mode-split) .timer-dock #ftbSideBtn {
+      font-size: 1.3vw;
+      padding: 0.3rem 1rem;
+    }
+
     /* Other areas hidden in wod mode don't interfere (display:none) */
     /* In split mode the timer stays IN-FLOW between wodArea and scoreboardArea
        (not the top-right corner) so it never covers the scoreboard — restore the
@@ -2199,6 +2250,7 @@
       <div class="ftb-actions">
         <button id="ftbSkipBtn" class="hidden" onclick="skipTimerPhase();" title="עבור למקטע הבא — למשל כשכולם סיימו לפני מגבלת הזמן (מקש n)">⏭ הבא</button>
         <button id="ftbStopBtn" onclick="coachStopTimer();hideFloatingTimerBar();" title="עצור את הטיימר (OK / Backspace)">⏹ עצור</button>
+        <button id="ftbSideBtn" onclick="toggleClockSide();" title="השעון בצד / למעלה — בצד, האימון מקבל את כל הגובה (מקש l)">◧ לצד</button>
       </div>
     </div>
   </div>
@@ -2450,6 +2502,11 @@
     let timerStartedAt = 0;     // performance.now() when started/resumed
     let timerElapsed = 0;       // ms accumulated before current run segment
     let timerRound = 1;         // current round (EMOM/Tabata/MIX)
+    // Docked clock position: false = top-center band (default), true = a column at
+    // the left edge so the workout keeps the FULL height (coach 2026-12-17: six
+    // stations "they really couldn't see the stations" once the clock opened).
+    // Per-TV choice, kept across reloads. Toggled by the clock's ◧ button / key l.
+    let clockSide = localStorage.getItem('wodboard-clock-side') === '1';
     let timerInterval = 0;      // current interval index (MIX)
     let timerRafId = null;      // requestAnimationFrame ID
     let timerCountdownNum = 0;  // 3, 2, 1 during countdown
@@ -5923,6 +5980,15 @@
       else if (timerState === 'configured' || timerState === 'finished') startTimer();
     }
 
+    // A tabata rest of 0 means NO REST (coach 2026-12-17: "an option to do the
+    // workout without rest"). `restSeconds || 10` turned her 0:00 into 10″ — the
+    // ⏱＋ field allowed 0, the clock silently added 10″ after every set (18 ×
+    // 2:00 ran 39′, not 36′). Only a MISSING value takes the classic 10″.
+    function tabataRestSec(c) {
+      const r = c ? c.restSeconds : undefined;
+      return (r == null || !Number.isFinite(Number(r)) || Number(r) < 0) ? 10 : Number(r);
+    }
+
     // Get total duration in ms for the current timer
     function getTimerTotalMs() {
       switch (timerType) {
@@ -5936,7 +6002,7 @@
             return sched.reduce((s, p) => s + (p.seconds || 0), 0) * 1000;
           }
           const w = timerConfig.workSeconds || 20;
-          const r = timerConfig.restSeconds || 10;
+          const r = tabataRestSec(timerConfig);
           const rounds = timerConfig.rounds || 8;
           // skipLastRest: chained AMRAPs end after the last work phase (no trailing rest)
           if (timerConfig.skipLastRest) return (w * rounds + r * (rounds - 1)) * 1000;
@@ -6014,10 +6080,12 @@
 
       // ── Legacy uniform cycle — arithmetic unchanged from the three originals ──
       const w = (timerConfig.workSeconds || 20) * 1000;
-      const r = (timerConfig.restSeconds || 10) * 1000;
+      const r = tabataRestSec(timerConfig) * 1000;
       const rounds = timerConfig.rounds || 8;
       const cycleMs = w + r;
-      const totalPhases = timerConfig.skipLastRest ? Math.max(1, rounds * 2 - 1) : rounds * 2;
+      // No rest ⇒ one phase per round (work, work, work…), not work/rest pairs.
+      const totalPhases = r === 0 ? rounds
+        : (timerConfig.skipLastRest ? Math.max(1, rounds * 2 - 1) : rounds * 2);
       if (totalMs > 0 && totalElapsed >= totalMs) {
         // Finished — freeze on the last WORK phase ending.
         return { phase: 'work', phaseTotal: w, phaseElapsed: w, phaseRemaining: 0,
@@ -6030,7 +6098,7 @@
       const phase = inCycle < w ? 'work' : 'rest';
       const phaseTotal = phase === 'work' ? w : r;
       const phaseElapsed = phase === 'work' ? inCycle : inCycle - w;
-      let phaseIndex = currentRound * 2 + (phase === 'work' ? 1 : 2);
+      let phaseIndex = r === 0 ? currentRound + 1 : currentRound * 2 + (phase === 'work' ? 1 : 2);
       if (phaseIndex > totalPhases) phaseIndex = totalPhases;
       return { phase, phaseTotal, phaseElapsed, phaseRemaining: phaseTotal - phaseElapsed,
                phaseIndex, totalPhases, round: currentRound + 1,
@@ -6523,12 +6591,8 @@
       let roundInfo = '';
       if (timerType === 'tabata' && d.totalRounds > 0) {
         const rounds = d.totalRounds;
-        if (d.tabataPhase === 'rest') {
-          // In rest: show "→ R2/3 coming up"
-          roundInfo = `<div style="font-size:3vw;color:#aaa;margin-top:0.4vw;">→ Round ${d.tabataNextWorkRound} / ${rounds}</div>`;
-        } else {
-          roundInfo = `<div style="font-size:3vw;color:#aaa;margin-top:0.4vw;">Round ${d.tabataWorkRound} / ${rounds}</div>`;
-        }
+        // A rest shows the set that just ended — the number moves when work starts (coach 2026-12-17).
+        roundInfo = `<div style="font-size:3vw;color:#aaa;margin-top:0.4vw;">Round ${d.tabataWorkRound} / ${rounds}</div>`;
       } else if (timerType === 'emom' && d.emomTotalRoundsDisplay > 0) {
         roundInfo = `<div style="font-size:3vw;color:#aaa;margin-top:0.4vw;">Round ${d.emomCurrentRound} / ${d.emomTotalRoundsDisplay}</div>`;
       } else if (d.totalRounds > 0) {
@@ -8934,7 +8998,7 @@
         // work phase (buildWorkoutTimeline caps a phase at 90 min).
         case 'tabata':  return [
           { key: 'workSeconds', label: 'עבודה', kind: 'time', min: 5, max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
-          { key: 'restSeconds', label: 'מנוחה', kind: 'time', min: 0, max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
+          { key: 'restSeconds', label: 'מנוחה (0=ללא)', kind: 'time', min: 0, max: 5995, step: 10, steps: TSU_STEPS_INTERVAL },
           { key: 'rounds', label: 'סיבובים', kind: 'rounds', min: 1, max: 50, step: 1, steps: TSU_STEPS_ROUNDS },
           { key: 'skipLastRest', label: 'דלג מנוחה אחרונה', kind: 'toggle' }
         ];
@@ -9383,6 +9447,37 @@
       }
     }
 
+    // Clock top ⇄ side (coach 2026-12-17). Applies the class, relabels the
+    // button, then re-fits the workout to the area it now has — the same two
+    // paths showFloatingTimerBar uses (center-focus overlay / spread board).
+    function applyClockSide() {
+      document.documentElement.classList.toggle('clock-side', clockSide);
+      const b = document.getElementById('ftbSideBtn');
+      if (b) b.textContent = clockSide ? '⬒ למעלה' : '◧ לצד';
+    }
+    function toggleClockSide() {
+      clockSide = !clockSide;
+      try { localStorage.setItem('wodboard-clock-side', clockSide ? '1' : '0'); } catch (e) {}
+      applyClockSide();
+      updateFloatingTimerBar();               // the round line's separator depends on it
+      _timerReserveH = 0; _timerReserveT = 0; // re-measure the box in its new shape
+      const mc = document.getElementById('mainContent');
+      if (!mc || !mc.classList.contains('timer-docked')) return;
+      const overlay = document.getElementById('tvCenterOverlay');
+      if (overlay && overlay.classList.contains('open')) {
+        requestAnimationFrame(() => { syncTimerTopReserve(); applyCenterFocus(); });
+      } else {
+        document.documentElement.style.setProperty('--font-scale', '0.4');
+        requestAnimationFrame(() => {
+          syncTimerTopReserve(); autoFitFontSize();
+          setTimeout(() => { autoFitFontSize(); }, 300);
+        });
+      }
+    }
+    window.toggleClockSide = toggleClockSide;
+    applyClockSide();
+    window.addEventListener('DOMContentLoaded', applyClockSide);
+
     function hideFloatingTimerBar() {
       // Undock timer
       const bar = document.getElementById('floatingTimerBar');
@@ -9496,14 +9591,16 @@
 
       // Round/context line
       const roundEl = document.getElementById('ftbRound');
+      // The set number moves ONLY when work starts (coach 2026-12-17: "it moves
+      // the set forward already in the rest — after set 1 the rest showed set 2").
+      // A rest belongs to the set that just ended, so it shows that set. (It
+      // used to show `→R2`, "coming up" — read on the wall as "we are on set 2".)
+      // Side clock: the total goes on its own line (the column is narrow).
+      const sep = clockSide ? '\n' : ' · ';
       if (timerType === 'tabata' && d.totalRounds > 0) {
-        if (d.tabataPhase === 'rest') {
-          roundEl.textContent = `→R${d.tabataNextWorkRound}/${d.totalRounds} · tot ${fmtMMSS(d.overallRemainingMs)}`;
-        } else {
-          roundEl.textContent = `R${d.tabataWorkRound}/${d.totalRounds} · tot ${fmtMMSS(d.overallRemainingMs)}`;
-        }
+        roundEl.textContent = `R${d.tabataWorkRound}/${d.totalRounds}${sep}tot ${fmtMMSS(d.overallRemainingMs)}`;
       } else if (timerType === 'emom' && d.emomTotalRoundsDisplay > 0) {
-        roundEl.textContent = `R${d.emomCurrentRound}/${d.emomTotalRoundsDisplay} · tot ${fmtMMSS(d.overallRemainingMs)}`;
+        roundEl.textContent = `R${d.emomCurrentRound}/${d.emomTotalRoundsDisplay}${sep}tot ${fmtMMSS(d.overallRemainingMs)}`;
       } else {
         roundEl.textContent = d.totalRounds > 0 ? `R${d.round}/${d.totalRounds}` : '';
       }
@@ -10374,6 +10471,7 @@
         // is nearly as bad as one that stops it. The ⏭ button on the docked
         // clock is the primary, pointer-and-remote-reachable control.
         if (e.key === 'n') skipTimerPhase();
+        if (e.key === 'l' || e.key === 'L') toggleClockSide();   // clock top ⇄ side
         // Space or MediaPlayPause: start/pause timer
         if (e.key === ' ' || e.key === 'MediaPlayPause') {
           const timerDocked = document.getElementById('mainContent')?.classList.contains('timer-docked');
