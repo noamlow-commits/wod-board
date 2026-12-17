@@ -2502,11 +2502,18 @@
     let timerStartedAt = 0;     // performance.now() when started/resumed
     let timerElapsed = 0;       // ms accumulated before current run segment
     let timerRound = 1;         // current round (EMOM/Tabata/MIX)
-    // Docked clock position: false = top-center band (default), true = a column at
-    // the left edge so the workout keeps the FULL height (coach 2026-12-17: six
-    // stations "they really couldn't see the stations" once the clock opened).
-    // Per-TV choice, kept across reloads. Toggled by the clock's ◧ button / key l.
-    let clockSide = localStorage.getItem('wodboard-clock-side') === '1';
+    // Docked clock position: false = top-center band, true = a column at the left
+    // edge so the workout keeps the FULL height (coach 2026-12-17: six stations
+    // "they really couldn't see the stations" once the clock opened).
+    // AUTOMATIC, not remembered (Noam 2026-12-17): every time a clock docks the
+    // board measures the workout under both placements and keeps the bigger,
+    // top clock unless it costs the workout more than CLOCK_SIDE_GAIN
+    // (autoPlaceClock). The coach can still flip it (◧ button / key l); her
+    // choice holds until that clock is stopped (clockSideManual, reset in
+    // hideFloatingTimerBar). Nothing is stored.
+    let clockSide = false;
+    let clockSideManual = null;   // null = automatic; true/false = the coach chose
+    try { localStorage.removeItem('wodboard-clock-side'); } catch (e) {}   // the v193 key
     let timerInterval = 0;      // current interval index (MIX)
     let timerRafId = null;      // requestAnimationFrame ID
     let timerCountdownNum = 0;  // 3, 2, 1 during countdown
@@ -9463,14 +9470,16 @@
         overlay.style.right = '0';
         overlay.classList.add('clock-reserve');    // reserves top space via --timer-dock-h
         // Measure the clock's real height into --timer-dock-h BEFORE the overlay re-fits.
-        requestAnimationFrame(() => { syncTimerTopReserve(); applyCenterFocus(); });
+        requestAnimationFrame(() => { syncTimerTopReserve(); applyCenterFocus();
+          setTimeout(autoPlaceClock, 120); setTimeout(autoPlaceClock, 450); });
       } else {
         // Re-fit content in the now-shorter wodArea (top space reserved for the clock)
         document.documentElement.style.setProperty('--font-scale', '0.4');
         requestAnimationFrame(() => {
           syncTimerTopReserve();   // set the reserve to the clock's measured height first
           autoFitFontSize();
-          setTimeout(() => { syncTimerTopReserve(); autoFitFontSize(); }, 300);
+          autoPlaceClock();        // top or side, whichever keeps the workout big (2026-12-17)
+          setTimeout(() => { syncTimerTopReserve(); autoFitFontSize(); autoPlaceClock(); }, 300);
         });
       }
     }
@@ -9483,9 +9492,48 @@
       const b = document.getElementById('ftbSideBtn');
       if (b) b.textContent = clockSide ? '⬒ למעלה' : '◧ לצד';
     }
+    // How much bigger the workout must get before the clock leaves the top:
+    // the top clock is the bigger one, so it stays unless the workout under it
+    // is more than 20% smaller than beside a side clock (Noam: "keep the clock
+    // big without hurting the workout significantly"). Six stations: ~40%.
+    const CLOCK_SIDE_GAIN = 1.25;
+    // Fit the workout NOW in the current placement; returns a size that is
+    // comparable between the two placements (same fit path both times).
+    function fitWorkoutNow() {
+      const ov = document.getElementById('tvCenterOverlay');
+      if (ov && ov.classList.contains('open')) return fitCenterOverlay();
+      autoFitFontSize();
+      return parseFloat(document.documentElement.style.getPropertyValue('--font-scale')) || 0;
+    }
+    function setClockReserveNow() {
+      const bar = document.getElementById('floatingTimerBar');
+      const h = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+      if (h > 0) { _timerReserveH = h; document.documentElement.style.setProperty('--timer-dock-h', (h + 12) + 'px'); }
+    }
+    // Automatic placement. One synchronous task: try top, fit, measure; try
+    // side, fit, measure; keep the winner and fit it. No frame is painted in
+    // between, so the class never sees the trial. Skipped when the coach chose.
+    function autoPlaceClock() {
+      if (clockSideManual !== null) return;
+      const mc = document.getElementById('mainContent');
+      if (!mc || !mc.classList.contains('timer-docked') || mc.classList.contains('mode-split')) return;
+      const was = clockSide;
+      clockSide = false; applyClockSide(); setClockReserveNow();
+      const top = fitWorkoutNow();
+      clockSide = true; applyClockSide();
+      const side = fitWorkoutNow();
+      clockSide = top > 0 && side > top * CLOCK_SIDE_GAIN;
+      applyClockSide();
+      if (!clockSide) setClockReserveNow();
+      fitWorkoutNow();
+      _timerReserveT = 0;
+      if (clockSide !== was) updateFloatingTimerBar();
+      return { top, side, clockSide };
+    }
+    window.autoPlaceClock = autoPlaceClock;
     function toggleClockSide() {
       clockSide = !clockSide;
-      try { localStorage.setItem('wodboard-clock-side', clockSide ? '1' : '0'); } catch (e) {}
+      clockSideManual = clockSide;   // the coach's choice, until this clock stops
       applyClockSide();
       updateFloatingTimerBar();               // the round line's separator depends on it
       _timerReserveH = 0; _timerReserveT = 0; // re-measure the box in its new shape
@@ -9507,6 +9555,8 @@
     window.addEventListener('DOMContentLoaded', applyClockSide);
 
     function hideFloatingTimerBar() {
+      // The coach's top/side choice belonged to this clock; the next one is automatic.
+      clockSideManual = null;
       // Undock timer
       const bar = document.getElementById('floatingTimerBar');
       if (bar) bar.style.display = 'none';
@@ -9765,9 +9815,26 @@
         // Binary-search the largest font size that fits without clipping. Top
         // space for a docked top-center clock is reserved purely in CSS via the
         // .clock-reserve padding-top (no per-line float spacer any more).
-        requestAnimationFrame(() => {
+        requestAnimationFrame(() => fitCenterOverlay());
+      } else {
+        overlay.classList.remove('open');
+        overlay.classList.remove('clock-reserve');
+        overlay.style.right = '';
+        const _td2 = document.getElementById('floatingTimerBar');
+        if (_td2) _td2.classList.remove('overlay-mode');
+        requestAnimationFrame(() => repositionQR());
+      }
+      updateTvNav();
+    }
+
+    // The center overlay's font fit, as a synchronous function (2026-12-17): the
+    // automatic clock placement measures it under both placements in one task,
+    // with nothing painted in between. Returns the content size in rem (0 = none).
+    function fitCenterOverlay() {
+          const bodyDiv = document.getElementById('tvoCenterBody');
+          if (!bodyDiv) return 0;
           const allLines = bodyDiv.querySelectorAll('.exercise-line');
-          if (!allLines.length) return;
+          if (!allLines.length) return 0;
           // Separate content lines from spacers
           // Exclude safety lines from font scaling (they stay small)
           const safetyContainer = bodyDiv.querySelector('.tvo-safety');
@@ -9809,17 +9876,7 @@
               l.style.fontSize = safetySize.toFixed(3) + 'rem';
             });
           }
-        });
-
-      } else {
-        overlay.classList.remove('open');
-        overlay.classList.remove('clock-reserve');
-        overlay.style.right = '';
-        const _td2 = document.getElementById('floatingTimerBar');
-        if (_td2) _td2.classList.remove('overlay-mode');
-        requestAnimationFrame(() => repositionQR());
-      }
-      updateTvNav();
+          return lo;
     }
 
     function toggleCenterFocus() {

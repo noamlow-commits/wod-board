@@ -792,17 +792,25 @@ console.log('\nA stale remote timer command is not replayed on load');
              stop: (b => [Math.round(b.left), Math.round(b.top)].join())(document.getElementById('ftbStopBtn').getBoundingClientRect()) };
   })()`;
   const noClock = await p4.evaluate(measure);
-  await p4.evaluate(`(() => { configureTimer('tabata', { workSeconds: 120, restSeconds: 0, rounds: 18 }); timerState = 'running'; timerStartedAt = performance.now(); showFloatingTimerBar(); updateFloatingTimerBar(); })()`);
+  const dock = `(() => { configureTimer('tabata', { workSeconds: 120, restSeconds: 0, rounds: 18 }); timerState = 'running'; timerStartedAt = performance.now(); showFloatingTimerBar(); updateFloatingTimerBar(); })()`;
+  await p4.evaluate(dock);
   await p4.waitForTimeout(900);
-  const top = await p4.evaluate(measure);
+  // AUTOMATIC (Noam 2026-12-17): six stations lose ~40% under a top clock ⇒ the board puts it on the side.
+  const auto6 = await p4.evaluate(measure);
+  ok('automatic: six stations ⇒ the clock goes to the side by itself', auto6.side && /למעלה/.test(auto6.btn), JSON.stringify(auto6));
+  ok('nothing is stored: the choice is not remembered', (await p4.evaluate(`localStorage.getItem('wodboard-clock-side')`)) === null);
+  // The coach flips it: key l ⇒ top, and the automatic pass does NOT undo her choice.
   await p4.keyboard.press('l');
-  await p4.waitForTimeout(900);
+  await p4.waitForTimeout(700);
+  await p4.evaluate('autoPlaceClock()');
+  await p4.waitForTimeout(300);
+  const top = await p4.evaluate(measure);
+  ok('the coach can override: key l puts it back on top, and it stays there', !top.side && /לצד/.test(top.btn), JSON.stringify(top));
+  await p4.keyboard.press('l');
+  await p4.waitForTimeout(700);
   const side = await p4.evaluate(measure);
-  ok('clock on top: the default, and its button offers "לצד"', !top.side && /לצד/.test(top.btn), JSON.stringify(top));
-  ok('key l puts the clock on the side, the button now offers "למעלה"', side.side && /למעלה/.test(side.btn), JSON.stringify(side));
   ok('side clock: the stations are bigger than under the top clock', side.fs > top.fs * 1.2, `top ${top.fs}px · side ${side.fs}px · no clock ${noClock.fs}px`);
   ok('side clock: no station line sits under the clock', !side.overlap && !top.overlap, JSON.stringify({ top: top.overlap, side: side.overlap }));
-  ok('side choice is kept for the next load', (await p4.evaluate(`localStorage.getItem('wodboard-clock-side')`)) === '1');
   // Buttons never move: ⏹ in the side box sits in one place across states.
   const stops = new Set();
   for (const cfg of [`'tabata', { workSeconds: 60, restSeconds: 120, rounds: 6 }`, `'amrap', { totalSeconds: 720 }`, `'emom', { totalSeconds: 600, intervalSeconds: 60 }`]) {
@@ -814,8 +822,22 @@ console.log('\nA stale remote timer command is not replayed on load');
   const xy = [...stops].map(v => v.split(',').map(Number));
   const spread = k => Math.max(...xy.map(a => a[k])) - Math.min(...xy.map(a => a[k]));
   ok('side clock: ⏹ עצור sits in ONE place for interval, AMRAP and EMOM', spread(0) <= 2 && spread(1) <= 2, [...stops].join(' | '));
-  await p4.evaluate(`toggleClockSide()`);
-  ok('pressing it again puts the clock back on top', (await p4.evaluate(`document.documentElement.classList.contains('clock-side') + ' ' + localStorage.getItem('wodboard-clock-side')`)) === 'false 0');
+  // Her override ends with the clock: flip to top, stop, start again ⇒ automatic (side) again.
+  await p4.evaluate('toggleClockSide()');
+  await p4.evaluate(`(() => { coachStopTimer(); hideFloatingTimerBar(); })()`);
+  await p4.evaluate(dock);
+  await p4.waitForTimeout(900);
+  ok('the override lasts one clock: the next clock is automatic again', (await p4.evaluate(measure)).side);
+  await p4.evaluate(`(() => { coachStopTimer(); hideFloatingTimerBar(); })()`);
+  // A short, wide workout loses little under the top clock ⇒ the big top clock stays.
+  await p4.evaluate(`(() => { renderWorkout(parseAppsScriptData([['', '1', '2', '3'],
+      ['WOD', 'amrap 12\\n10 burpee', 'for time\\n50 wall ball', 'every 1:00 x 10\\n5 power clean']]));
+      setDisplayMode('wod'); sectionFilter = null; applySectionFilter(); partFocusIndex = null; applyPartFocus(); applyCenterFocus(); })()`);
+  await p4.waitForTimeout(500);
+  await p4.evaluate(`(() => { configureTimer('amrap', { totalSeconds: 720 }); timerState = 'running'; timerStartedAt = performance.now(); showFloatingTimerBar(); updateFloatingTimerBar(); })()`);
+  await p4.waitForTimeout(900);
+  const wide = await p4.evaluate(`(() => { const r = autoPlaceClock(); return { r, side: document.documentElement.classList.contains('clock-side') }; })()`);
+  ok('automatic: a short workout keeps the big clock on top', wide.side === false, JSON.stringify(wide));
   await p4.close();
 }
 
